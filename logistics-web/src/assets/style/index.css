@@ -1,0 +1,146 @@
+:root {
+  /* 核心色板 - 采用更高级的 HSL 系统 */
+  --primary-color: hsl(215, 90%, 50%); /* 商务深蓝 */
+  --primary-glow: hsla(215, 90%, 50%, 0.3);
+  --accent-color: hsl(200, 95%, 45%); /* 科技青蓝 */
+  --success-color: hsl(150, 75%, 45%);
+  --warning-color: hsl(35, 90%, 55%);
+  --danger-color: hsl(0, 85%, 60%);
+  
+  /* 中性色 */
+  --bg-main: #f8fafc;
+  --bg-sidebar: #0f172a;
+  --text-main: #1e293b;
+  --text-muted: #64748b;
+  --border-light: rgba(226, 232, 240, 0.8);
+  
+  /* 阴影 - 采用多层软阴影实现 Premium 感 */
+  --shadow-sm: 0 2px 4px rgba(0,0,0,0.02), 0 1px 0 rgba(0,0,0,0.02);
+  --shadow-md: 0 10px 15px -3px rgba(0,0,0,0.06), 0 4px 6px -2px rgba(0,0,0,0.04);
+  --shadow-lg: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04);
+  --shadow-glow: 0 0 15px var(--primary-glow);
+
+  /* 边距与间件 */
+  --radius-md: 12px;
+  --radius-lg: 20px;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Outfit', 'Inter', -apple-system, sans-serif;
+  background: var(--bg-main);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* --- 全局高级组件样式 --- */
+
+/* 玻璃拟态 2.0 - 更通透，更柔和 */
+.glass-card {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-md);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* 动感渐变背景 - 移除紫色，改为蓝黑/蓝青渐变 */
+.gradient-bg {
+  background: linear-gradient(135deg, #0f172a 0%, #1e40af 50%, #0369a1 100%);
+  background-size: 200% 200%;
+  animation: backgroundMove 15s ease infinite;
+}
+
+@keyframes backgroundMove {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* 渐变标题 - 改为纯蓝色系渐变 */
+.text-gradient {
+  background: linear-gradient(90deg, #60a5fa, #22d3ee);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+/* 悬浮微动效按钮 */
+.el-button {
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  transition: all 0.2s ease !important;
+}
+
+.el-button--primary {
+  box-shadow: 0 4px 6px -1px var(--primary-glow);
+}
+
+.el-button--primary:hover {
+  transform: scale(1.02);
+  box-shadow: 0 10px 15px -3px var(--primary-glow);
+}
+
+/* 列表悬停光晕 */
+.hover-glow:hover {
+  box-shadow: var(--shadow-glow);
+  border-color: var(--primary-color) !important;
+}
+
+/* 自定义滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Page Transitions */
+.page-enter-active, .page-leave-active {
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+/* 常用辅助工具类 */
+.text-white { color: #ffffff !important; }
+.opacity-70 { opacity: 0.7; }
+.opacity-90 { opacity: 0.9; }
+.opacity-100 { opacity: 1; }
+.text-muted { color: var(--text-muted); }
+.text-main { color: var(--text-main); }
+.font-bold { font-weight: 700; }
+.font-800 { font-weight: 800; }
+.mb-2 { margin-bottom: 8px; }
+.mb-4 { margin-bottom: 16px; }
+.mb-6 { margin-bottom: 24px; }
+.mt-4 { margin-top: 16px; }
+.ml-1 { margin-right: 4px; }
+.mr-1 { margin-right: 4px; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.mono-font { font-family: 'Fira Code', monospace; }
