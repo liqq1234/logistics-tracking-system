@@ -45,6 +45,7 @@ public class LogisticsExceptionServiceImpl implements LogisticsExceptionService 
         exception.setOrderNo(request.getOrderNo());
         exception.setExceptionType(request.getType());
         exception.setDescription(request.getContent());
+        exception.setImageUrl(request.getImageUrl());
         exception.setCourierId(courier.getId());
         exception.setStatus(0); // 待处理
         exception.setCreateTime(LocalDateTime.now());

@@ -23,4 +23,6 @@ public class ExceptionReportRequest {
      */
     @NotBlank(message = "异常内容不能为空")
     private String content;
+
+    private String imageUrl;
 }

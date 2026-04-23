@@ -55,7 +55,33 @@ public class StatisticsServiceImpl implements StatisticsService {
         });
         vo.setTrend(new StatisticsVO.TrendData(dates, counts));
 
+        // 3. 漏斗图：直接使用状态分布数据，但按照业务流程排序
+        List<Map<String, Object>> funnel = new ArrayList<>(vo.getStatusDistribution());
+        funnel.sort(Comparator.comparingInt(m -> getStatusOrder((String) m.get("name"))));
+        vo.setFunnelData(funnel);
+
+        // 4. 热力图：按收件城市统计订单流向热度
+        List<Map<String, Object>> heatmapRaw = orderMapper.selectMaps(
+                new QueryWrapper<LogisticsOrder>()
+                        .select("receiver_city as name, count(*) as value")
+                        .groupBy("receiver_city")
+                        .orderByDesc("count(*)")
+                        .last("LIMIT 15")
+        );
+        vo.setHeatmapData(heatmapRaw);
+
         return vo;
+    }
+
+    private int getStatusOrder(String name) {
+        switch (name) {
+            case "待发货": return 0;
+            case "已揽收": return 1;
+            case "运输中": return 2;
+            case "正在派送": return 3;
+            case "已签收": return 4;
+            default: return 5;
+        }
     }
 
     private String resolveStatusName(Integer status) {

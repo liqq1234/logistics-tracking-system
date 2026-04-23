@@ -22,6 +22,7 @@ public class LogisticsException implements Serializable {
     private Long courierId;
     private String exceptionType;
     private String description;
+    private String imageUrl;
 
     // 处理状态 (0:系统待处理, 1:处理中, 2:已解决)
     private Integer status;

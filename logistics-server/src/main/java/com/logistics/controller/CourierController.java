@@ -15,6 +15,9 @@ import org.apache.shiro.subject.Subject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import java.io.File;
+import java.util.UUID;
 
 /**
  * 快递员端控制器 (roleType=2)
@@ -88,6 +91,33 @@ public class CourierController {
 
         boolean ok = exceptionService.reportException(request, courier);
         return ok ? CommonResult.success(null, "异常已记录，请妥善处理物品") : CommonResult.failed("上报失败");
+    }
+
+    /**
+     * 上传图片 (异常配套图)
+     * POST /api/courier/upload
+     */
+    @PostMapping("/upload")
+    public CommonResult<String> uploadPhoto(@RequestParam("file") MultipartFile file) {
+        if (file.isEmpty()) return CommonResult.failed("文件为空");
+        
+        try {
+            String originalFilename = file.getOriginalFilename();
+            String extension = originalFilename.substring(originalFilename.lastIndexOf("."));
+            String fileName = UUID.randomUUID().toString() + extension;
+            
+            String uploadDir = System.getProperty("user.dir") + File.separator + "uploads";
+            File dir = new File(uploadDir);
+            if (!dir.exists()) dir.mkdirs();
+            
+            File dest = new File(dir, fileName);
+            file.transferTo(dest);
+            
+            // 返回访问路径
+            return CommonResult.success("/uploads/" + fileName);
+        } catch (Exception e) {
+            return CommonResult.failed("上传失败: " + e.getMessage());
+        }
     }
 
     // ----------------------------------------------------------------

@@ -67,6 +67,22 @@
       </el-col>
     </el-row>
 
+    <!-- 新增：热力图与漏斗图 -->
+    <el-row :gutter="20" class="mt-4">
+      <el-col :span="12">
+        <el-card class="glass-card">
+          <template #header><span class="font-bold">全国订单流向热力分布</span></template>
+          <div id="heatmap-chart" style="height: 400px;"></div>
+        </el-card>
+      </el-col>
+      <el-col :span="12">
+        <el-card class="glass-card">
+          <template #header><span class="font-bold">物流履约订单漏斗</span></template>
+          <div id="funnel-chart" style="height: 400px;"></div>
+        </el-card>
+      </el-col>
+    </el-row>
+
     <!-- 异常状态滚动条 (新增) -->
     <div class="news-ticker glass-card mt-4">
       <div class="ticker-label">系统快讯:</div>
@@ -91,6 +107,8 @@ const deliveringCount = ref(0)
 
 let trendChart = null
 let statusChart = null
+let heatmapChart = null
+let funnelChart = null
 
 const fetchDashboard = async () => {
   try {
@@ -156,6 +174,50 @@ const fetchDashboard = async () => {
       todayCount.value += item.value
     })
     exceptionCount.value = 2 
+
+    // 漏斗图
+    funnelChart = echarts.init(document.getElementById('funnel-chart'))
+    funnelChart.setOption({
+      tooltip: { trigger: 'item', formatter: '{b} : {c}' },
+      series: [
+        {
+          name: '订单漏斗',
+          type: 'funnel',
+          left: '10%', top: 60, bottom: 60, width: '80%',
+          min: 0, max: 100, minSize: '0%', maxSize: '100%',
+          sort: 'descending', gap: 2,
+          label: { show: true, position: 'inside' },
+          itemStyle: { borderColor: '#fff', borderWidth: 1 },
+          emphasis: { label: { fontSize: 20 } },
+          data: chartData.funnelData
+        }
+      ]
+    })
+
+    // 热力图 (柱状图模拟热度，或者饼图改热力)
+    // 论文中提到流向热力，这里用词云或气泡图更合适，或者简单的横向柱状图展示热度
+    heatmapChart = echarts.init(document.getElementById('heatmap-chart'))
+    heatmapChart.setOption({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+      xAxis: { type: 'value', boundaryGap: [0, 0.01] },
+      yAxis: { type: 'category', data: chartData.heatmapData.map(i => i.name) },
+      series: [
+        {
+          name: '订单热度',
+          type: 'bar',
+          data: chartData.heatmapData.map(i => i.value),
+          itemStyle: {
+            color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+              { offset: 0, color: '#1e40af' },
+              { offset: 1, color: '#3b82f6' }
+            ]),
+            borderRadius: [0, 10, 10, 0]
+          }
+        }
+      ]
+    })
+
   } catch (e) {}
 }
 
@@ -164,12 +226,16 @@ onMounted(() => {
   window.addEventListener('resize', () => {
     trendChart?.resize()
     statusChart?.resize()
+    heatmapChart?.resize()
+    funnelChart?.resize()
   })
 })
 
 onUnmounted(() => {
   trendChart?.dispose()
   statusChart?.dispose()
+  heatmapChart?.dispose()
+  funnelChart?.dispose()
 })
 </script>
 

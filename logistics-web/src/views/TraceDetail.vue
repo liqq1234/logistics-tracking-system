@@ -137,6 +137,15 @@ const fetchData = async () => {
 
 const initMap = async () => {
   try {
+    console.log('--- AMap Debug ---')
+    console.log('All Env Vars:', import.meta.env)
+    const key = import.meta.env.VITE_AMAP_KEY
+    console.log('Detected Key:', key)
+    if (!key) {
+      console.error('高德地图加载失败：环境变量 VITE_AMAP_KEY 未定义。请确保 .env 文件中存在该属性并已重启开发服务器。')
+      return
+    }
+
     // 设置安全密钥
     window._AMapSecurityConfig = {
       securityJsCode: import.meta.env.VITE_AMAP_SECURITY_CODE || '0b284724c0d024dccbbddc5d5d85264b',
@@ -144,8 +153,9 @@ const initMap = async () => {
     
     // 加载高德地图 API
     const AMap = await AMapLoader.load({
-      key: import.meta.env.VITE_AMAP_KEY,
+      key: key,
       version: '2.0',
+      plugins: ['AMap.Polyline', 'AMap.Marker', 'AMap.Polygon']
     })
 
     nextTick(() => {
@@ -190,6 +200,9 @@ const initMap = async () => {
             map: map
           })
         }
+
+        // 新增：渲染地理网格图层 (Geographic Grid Visualization)
+        renderGrid(AMap, path)
       }
     })
   } catch (error) {
@@ -199,6 +212,59 @@ const initMap = async () => {
 
 
 const formatTime = (time) => dayjs(time).format('MM-DD HH:mm')
+
+/**
+ * 渲染科技感地理网格 (模拟地理围栏与网格化管理)
+ */
+const renderGrid = (AMap, path) => {
+  if (path.length === 0) return
+  
+  const bounds = map.getBounds()
+  const northEast = bounds.getNorthEast()
+  const southWest = bounds.getSouthWest()
+  
+  const lngStep = 0.05
+  const latStep = 0.05
+  
+  // 在当前视野内生成网格线以体现“网格化追踪”概念
+  for (let lng = Math.floor(southWest.lng / lngStep) * lngStep; lng <= northEast.lng; lng += lngStep) {
+    new AMap.Polyline({
+      path: [[lng, southWest.lat], [lng, northEast.lat]],
+      strokeColor: 'rgba(37, 99, 235, 0.1)',
+      strokeWeight: 1,
+      map: map
+    })
+  }
+  for (let lat = Math.floor(southWest.lat / latStep) * latStep; lat <= northEast.lat; lat += latStep) {
+    new AMap.Polyline({
+      path: [[southWest.lng, lat], [northEast.lng, lat]],
+      strokeColor: 'rgba(37, 99, 235, 0.1)',
+      strokeWeight: 1,
+      map: map
+    })
+  }
+
+  // 为路径上的关键节点增加“活性网格”高亮
+  path.forEach((point, index) => {
+    if (index % 2 === 0) { // 抽样显示，避免太密
+      const square = [
+        [point[0] - 0.005, point[1] - 0.005],
+        [point[0] + 0.005, point[1] - 0.005],
+        [point[0] + 0.005, point[1] + 0.005],
+        [point[0] - 0.005, point[1] + 0.005]
+      ]
+      new AMap.Polygon({
+        path: square,
+        fillColor: '#2563eb',
+        fillOpacity: 0.05,
+        strokeColor: '#2563eb',
+        strokeWeight: 1,
+        strokeOpacity: 0.2,
+        map: map
+      })
+    }
+  })
+}
 
 onMounted(() => {
   fetchData()

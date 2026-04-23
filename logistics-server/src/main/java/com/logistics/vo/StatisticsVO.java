@@ -21,6 +21,16 @@ public class StatisticsVO {
      */
     private TrendData trend;
 
+    /**
+     * 热力图数据：[{name: '北京', value: 100}, ...]
+     */
+    private List<Map<String, Object>> heatmapData;
+
+    /**
+     * 漏斗图数据：[{name: '已揽收', value: 80}, ...]
+     */
+    private List<Map<String, Object>> funnelData;
+
     @Data
     @AllArgsConstructor
     public static class TrendData {

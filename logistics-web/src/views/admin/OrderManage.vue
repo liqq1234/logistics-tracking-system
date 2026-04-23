@@ -144,6 +144,15 @@
             <div class="ex-left">
               <span class="ex-order mono-font">{{ ex.orderNo }}</span>
               <p class="ex-desc">{{ ex.description }}</p>
+              <!-- 新增：图片证据预览 -->
+              <div v-if="ex.imageUrl" class="ex-image mt-2">
+                <el-image 
+                  :src="ex.imageUrl" 
+                  :preview-src-list="[ex.imageUrl]"
+                  class="preview-img"
+                  fit="cover"
+                />
+              </div>
             </div>
             <el-button type="danger" size="small" plain @click="handleResolve(ex)">解除阻断</el-button>
           </div>
@@ -294,6 +303,7 @@ onMounted(() => {
 }
 .ex-order { font-size: 0.9rem; color: #ef4444; }
 .ex-desc { font-size: 0.85rem; color: var(--text-muted); margin: 4px 0 0; }
+.preview-img { width: 80px; height: 60px; border-radius: 8px; border: 1px solid var(--border-light); }
 
 .empty-placeholder {
   height: 120px; display: flex; flex-direction: column; align-items: center; justify-content: center;

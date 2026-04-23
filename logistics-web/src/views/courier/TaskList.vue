@@ -154,6 +154,17 @@
               placeholder="请详细描述外包装破损、丢包或收方拒收等原因..." 
             />
           </el-form-item>
+          <el-form-item label="现场图证 (可选)">
+            <el-upload
+              class="anomaly-upload"
+              action="/api/courier/upload"
+              :on-success="handleUploadSuccess"
+              :limit="1"
+              list-type="picture-card"
+            >
+              <el-icon><Plus /></el-icon>
+            </el-upload>
+          </el-form-item>
         </el-form>
       </div>
       <template #footer>
@@ -170,7 +181,7 @@
 import { ref, onMounted, reactive, computed } from 'vue'
 import { useUserStore } from '../../store/user'
 import { 
-  Memo, Ship, User, Location, Odometer, Failed, FullScreen, Warning
+  Memo, Ship, User, Location, Odometer, Failed, FullScreen, Warning, Plus
 } from '@element-plus/icons-vue'
 import request from '../../api/request'
 import { ElMessage } from 'element-plus'
@@ -199,8 +210,15 @@ const scanForm = reactive({
 
 const exForm = reactive({
   orderNo: '',
-  description: ''
+  description: '',
+  imageUrl: ''
 })
+
+const handleUploadSuccess = (res) => {
+  if (res.code === 200) {
+    exForm.imageUrl = res.data
+  }
+}
 
 const fetchTasks = async () => {
   loading.value = true
@@ -251,7 +269,12 @@ const submitException = async () => {
   if (!exForm.description) return ElMessage.warning('决策依据：请填写异常描述')
   submitLoading.value = true
   try {
-    await request.post('/courier/exception/report', exForm)
+    await request.post('/courier/exception/report', {
+      orderNo: exForm.orderNo,
+      type: '运输异常', // 默认类型，或者可以增加一个选择框
+      content: exForm.description,
+      imageUrl: exForm.imageUrl
+    })
     ElMessage.error({ message: '异常报告已发送至后台调度中心', plain: true })
     exVisible.value = false
     fetchTasks()
