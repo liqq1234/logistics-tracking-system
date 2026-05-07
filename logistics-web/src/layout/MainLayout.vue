@@ -15,34 +15,60 @@
           router
           class="aside-menu"
         >
-          <template v-if="roleType === 1">
-            <el-menu-item index="/user/orders">
-              <el-icon><List /></el-icon>
-              <span>我的订单</span>
-            </el-menu-item>
-          </template>
+          <el-menu-item v-if="roleType === 1" index="/user/address">
+            <el-icon><Notebook /></el-icon>
+            <span>地址簿</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 1" index="/user/order/submit">
+            <el-icon><Position /></el-icon>
+            <span>我要寄件</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 1" index="/user/orders">
+            <el-icon><List /></el-icon>
+            <span>我的订单</span>
+          </el-menu-item>
 
-          <template v-if="roleType === 2">
-            <el-menu-item index="/courier/tasks">
-              <el-icon><Bicycle /></el-icon>
-              <span>我的派送</span>
-            </el-menu-item>
-          </template>
+          <el-menu-item v-if="roleType === 2" index="/courier/tasks">
+            <el-icon><Bicycle /></el-icon>
+            <span>任务看板</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 2" index="/courier/grab">
+            <el-icon><Monitor /></el-icon>
+            <span>待指派池</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 2" index="/courier/exceptions">
+            <el-icon><Warning /></el-icon>
+            <span>异常工单</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 2" index="/courier/performance">
+            <el-icon><DataLine /></el-icon>
+            <span>绩效看板</span>
+          </el-menu-item>
 
-          <template v-if="roleType === 3">
-            <el-menu-item index="/admin/dashboard">
-              <el-icon><DataBoard /></el-icon>
-              <span>数据大屏</span>
-            </el-menu-item>
-            <el-menu-item index="/admin/orders">
-              <el-icon><Box /></el-icon>
-              <span>全球运单</span>
-            </el-menu-item>
-            <el-menu-item index="/admin/users">
-              <el-icon><UserFilled /></el-icon>
-              <span>人员管理</span>
-            </el-menu-item>
-          </template>
+          <el-menu-item v-if="roleType === 3" index="/admin/dashboard">
+            <el-icon><DataBoard /></el-icon>
+            <span>数据大屏</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 3" index="/admin/inventory">
+            <el-icon><Box /></el-icon>
+            <span>网点库存</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 3" index="/admin/orders">
+            <el-icon><Box /></el-icon>
+            <span>全球运单</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 3" index="/admin/exceptions">
+            <el-icon><Warning /></el-icon>
+            <span>异常工单</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 3" index="/admin/users">
+            <el-icon><UserFilled /></el-icon>
+            <span>人员管理</span>
+          </el-menu-item>
+          <el-menu-item v-if="roleType === 3" index="/admin/performance">
+            <el-icon><Trophy /></el-icon>
+            <span>网点绩效</span>
+          </el-menu-item>
         </el-menu>
 
         <div class="aside-footer">
@@ -124,6 +150,8 @@ const handleCommand = async (command) => {
 
 .aside-wrapper {
   height: 100%;
+  z-index: 100;
+  position: relative;
 }
 
 .aside-content {

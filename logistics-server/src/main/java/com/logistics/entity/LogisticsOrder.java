@@ -20,7 +20,9 @@ public class LogisticsOrder implements Serializable {
     private Long id;
 
     private String orderNo;
+    private String routingCode;
     private Long userId;
+    private Long courierId;
 
     // 发件人信息
     private String senderName;
@@ -42,10 +44,21 @@ public class LogisticsOrder implements Serializable {
     // 状态 (0:待发货, 1:已揽收, 2:运输中, 3:正在派送, 4:已签收)
     private Integer status;
     private Boolean isException;
+    private Boolean isAutoAssign;
+
+    // 工业级新增核心字段 (时效、计费、签收凭证)
+    private String deliveryType;
+    private BigDecimal volume;
+    private BigDecimal freightFee;
+    private String paymentMethod;
+    private Integer paymentStatus;
+    private String signType;
+    private String signImageUrl;
 
     // 评分
     private Integer scoreSpeed;
     private Integer scoreService;
+    private String reviewContent;
 
     private LocalDateTime createTime;
     private LocalDateTime updateTime;

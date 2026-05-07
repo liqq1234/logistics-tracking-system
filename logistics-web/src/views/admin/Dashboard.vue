@@ -1,342 +1,356 @@
 <template>
-  <div class="admin-dashboard">
-    <!-- Bento Grid 布局的统计头部 -->
-    <div class="bento-grid">
-      <div class="bento-item stat-card blue glass-card">
-        <div class="bento-inner">
-          <div class="icon-wrap"><el-icon><Box /></el-icon></div>
-          <div class="stat-body">
-            <span class="label">今日下单总数</span>
-            <h2 class="counter">{{ todayCount }}</h2>
-          </div>
-          <div class="trend up">+12.5%</div>
+  <div class="admin-dashboard-pro">
+    <!-- 顶部数字展板 -->
+    <div class="digital-header animate-slide-down">
+      <div class="header-left">
+        <h1 class="logo-text">智流物流·云监控中心</h1>
+        <div class="live-indicator">
+          <span class="dot"></span>
+          LIVE 系统实效监控中
         </div>
       </div>
-      
-      <div class="bento-item stat-card orange glass-card">
-        <div class="bento-inner">
-          <div class="icon-wrap"><el-icon><Bicycle /></el-icon></div>
-          <div class="stat-body">
-            <span class="label">实时派送中</span>
-            <h2 class="counter">{{ deliveringCount }}</h2>
-          </div>
-          <div class="pulse-dot"></div>
-        </div>
+      <div class="header-right">
+        <div class="time-box">{{ currentTime }}</div>
       </div>
+    </div>
 
-      <div class="bento-item stat-card red glass-card">
-        <div class="bento-inner">
-          <div class="icon-wrap"><el-icon><Warning /></el-icon></div>
-          <div class="stat-body">
-            <span class="label">紧急异常待办</span>
-            <h2 class="counter text-red">{{ exceptionCount }}</h2>
+    <!-- 核心指标卡片 -->
+    <div class="stats-row">
+      <div v-for="item in coreStats" :key="item.label" class="stat-glass-card">
+        <div class="card-glow"></div>
+        <div class="stat-content">
+          <span class="stat-label">{{ item.label }}</span>
+          <div class="stat-value">
+            <span class="number">{{ item.value }}</span>
+            <span class="unit">{{ item.unit }}</span>
           </div>
-        </div>
-      </div>
-
-      <div class="bento-item stat-card green glass-card">
-        <div class="bento-inner">
-          <div class="icon-wrap"><el-icon><CircleCheck /></el-icon></div>
-          <div class="stat-body">
-            <span class="label">今日累计签收</span>
-            <h2 class="counter">{{ finishedCount }}</h2>
+          <div class="stat-footer" :class="item.trend > 0 ? 'up' : 'down'">
+            <el-icon><CaretTop v-if="item.trend > 0" /><CaretBottom v-else /></el-icon>
+            {{ Math.abs(item.trend) }}% 较昨日
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 图表容器：分段式布局 -->
-    <el-row :gutter="20" class="mt-4">
-      <el-col :span="16">
-        <el-card class="glass-card main-chart-card">
-          <template #header>
-            <div class="flex-between">
-              <span class="font-bold">全网货量波动趋势 (7D)</span>
-              <el-tag size="small" effect="dark">实时更新</el-tag>
-            </div>
-          </template>
-          <div id="trend-chart" style="height: 380px;"></div>
-        </el-card>
+    <!-- 主体内容区 -->
+    <el-row :gutter="20" class="main-content mt-4">
+      <!-- 左侧：全网热力地图 -->
+      <el-col :span="14">
+        <div class="map-container glass-card">
+          <div class="card-title">全网订单地理分布热力图</div>
+          <div id="china-map" class="map-chart"></div>
+          <div class="map-legend">
+            <div class="legend-item"><span class="dot high"></span> 核心枢纽</div>
+            <div class="legend-item"><span class="dot mid"></span> 繁忙网点</div>
+            <div class="legend-item"><span class="dot low"></span> 正常运行</div>
+          </div>
+        </div>
       </el-col>
-      
+
+      <!-- 右侧：趋势与比例 -->
+      <el-col :span="10">
+        <div class="right-stack">
+          <div class="glass-card chart-box">
+            <div class="card-title">全网货量波动趋势 (7D)</div>
+            <div id="pro-trend-chart" style="height: 220px;"></div>
+          </div>
+          <div class="glass-card chart-box mt-4">
+            <div class="card-title">物流履约订单漏斗</div>
+            <div id="pro-funnel-chart" style="height: 220px;"></div>
+          </div>
+        </div>
+      </el-col>
+    </el-row>
+
+    <!-- 底部：实时动态与运力预警 -->
+    <el-row :gutter="20" class="mt-4 pb-4">
       <el-col :span="8">
-        <el-card class="glass-card sub-chart-card">
-          <template #header><span class="font-bold">末端派送状态占比</span></template>
-          <div id="status-chart" style="height: 380px;"></div>
-        </el-card>
+        <div class="glass-card mini-card">
+          <div class="card-title">实时物流流水</div>
+          <div class="log-list">
+            <div v-for="(log, idx) in recentLogs" :key="idx" class="log-item">
+              <span class="log-time">{{ log.time }}</span>
+              <span class="log-msg">{{ log.msg }}</span>
+            </div>
+          </div>
+        </div>
+      </el-col>
+      <el-col :span="8">
+        <div class="glass-card mini-card">
+          <div class="card-title">异常阻断预警</div>
+          <div class="exception-alert">
+            <div class="alert-icon"><el-icon><Warning /></el-icon></div>
+            <div class="alert-info">
+              <p class="alert-title">高危：包裹破损阻断 (3单)</p>
+              <p class="alert-desc">需立即介入处理，防止投诉率上升</p>
+            </div>
+          </div>
+        </div>
+      </el-col>
+      <el-col :span="8">
+        <div class="glass-card mini-card">
+          <div class="card-title">今日运力负荷</div>
+          <div class="fleet-load">
+            <el-progress type="dashboard" :percentage="72" :color="progressColors" />
+            <p class="load-text">干线资源占用率: <strong>72.5%</strong></p>
+          </div>
+        </div>
       </el-col>
     </el-row>
-
-    <!-- 新增：热力图与漏斗图 -->
-    <el-row :gutter="20" class="mt-4">
-      <el-col :span="12">
-        <el-card class="glass-card">
-          <template #header><span class="font-bold">全国订单流向热力分布</span></template>
-          <div id="heatmap-chart" style="height: 400px;"></div>
-        </el-card>
-      </el-col>
-      <el-col :span="12">
-        <el-card class="glass-card">
-          <template #header><span class="font-bold">物流履约订单漏斗</span></template>
-          <div id="funnel-chart" style="height: 400px;"></div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <!-- 异常状态滚动条 (新增) -->
-    <div class="news-ticker glass-card mt-4">
-      <div class="ticker-label">系统快讯:</div>
-      <div class="ticker-content">
-        <span class="ticker-item">⚠️ 单号 LS202403005 出现运输延迟，建议手动干预</span>
-        <span class="divider">|</span>
-        <span class="ticker-item">✅ 全网派送成功率已提升至 99.4%</span>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref, nextTick } from 'vue'
+import { ref, onMounted, onUnmounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
 import request from '../../api/request'
+import axios from 'axios'
+import { CaretTop, CaretBottom, Warning } from '@element-plus/icons-vue'
 
-const todayCount = ref(0)
-const finishedCount = ref(0)
-const exceptionCount = ref(0)
-const deliveringCount = ref(0)
+const currentTime = ref(new Date().toLocaleTimeString())
+const coreStats = ref([
+  { label: '今日下单总数', value: '0', unit: '单', trend: 12.4 },
+  { label: '实时派送中', value: '0', unit: '单', trend: -2.1 },
+  { label: '紧急异常待办', value: '2', unit: '件', trend: 0 },
+  { label: '今日累计签收', value: '0', unit: '单', trend: 8.5 }
+])
 
+const recentLogs = ref([
+  { time: '16:45', msg: '快件 LS20240430001 已到达北京分拨中心' },
+  { time: '16:42', msg: '快递员 张三 已揽收单号 LS20240430099' },
+  { time: '16:38', msg: '单号 LS20240430023 客户签收成功' }
+])
+
+const progressColors = [
+  { color: '#f56c6c', percentage: 20 },
+  { color: '#e6a23c', percentage: 40 },
+  { color: '#5cb87a', percentage: 60 },
+  { color: '#1989fa', percentage: 80 },
+  { color: '#6f7ad3', percentage: 100 },
+]
+
+let mapChart = null
 let trendChart = null
-let statusChart = null
-let heatmapChart = null
 let funnelChart = null
+let timer = null
 
-const fetchDashboard = async () => {
+const initCharts = async () => {
   try {
     const res = await request.get('/admin/dashboard')
-    const chartData = res.data
+    const data = res.data
 
-    // 趋势图：采用带渐变效果的光滑曲线
-    trendChart = echarts.init(document.getElementById('trend-chart'))
-    trendChart.setOption({
-      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      tooltip: { trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 8 },
-      xAxis: { 
-        type: 'category', 
-        data: chartData.trend.dates,
-        axisLine: { lineStyle: { color: '#e2e8f0' } },
-        axisLabel: { color: '#64748b' }
-      },
-      yAxis: { 
-        type: 'value',
-        splitLine: { lineStyle: { type: 'dashed', color: '#f1f5f9' } }
+    // 更新核心指标
+    coreStats.value[0].value = data.trend.counts.reduce((a, b) => a + b, 0)
+    data.statusDistribution.forEach(s => {
+      if (s.name === '正在派送') coreStats.value[1].value = s.value
+      if (s.name === '已签收') coreStats.value[3].value = s.value
+    })
+
+    // 1. 地图初始化
+    const chinaJsonRes = await axios.get('https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json')
+    echarts.registerMap('china', chinaJsonRes.data)
+    
+    mapChart = echarts.init(document.getElementById('china-map'))
+    const mapData = (data.provinceData || []).map(i => ({
+      name: i.province,
+      value: i.count
+    }))
+
+    mapChart.setOption({
+      tooltip: { trigger: 'item', backgroundColor: 'rgba(15, 23, 42, 0.9)', borderColor: '#1e40af', textStyle: { color: '#fff' } },
+      visualMap: {
+        min: 0, max: 100, left: 'left', top: 'bottom', text: ['高', '低'],
+        calculable: true, inRange: { color: ['#e0f2fe', '#3b82f6', '#1e3a8a'] }
       },
       series: [{
-        name: '货量',
-        data: chartData.trend.counts,
-        type: 'line',
-        smooth: 0.4,
-        symbol: 'circle',
-        symbolSize: 8,
-        lineStyle: { width: 3, color: '#1e40af' },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: 'rgba(30, 64, 175, 0.2)' },
-            { offset: 1, color: 'rgba(30, 64, 175, 0)' }
-          ])
-        },
-        itemStyle: { color: '#1e40af', borderWidth: 2, borderColor: '#fff' }
+        name: '订单量',
+        type: 'map', map: 'china',
+        label: { show: false },
+        itemStyle: { areaColor: '#f1f5f9', borderColor: '#cbd5e1' },
+        emphasis: { itemStyle: { areaColor: '#bfdbfe' }, label: { show: true, color: '#1e3a8a' } },
+        data: mapData
       }]
     })
 
-    // 环形图：多重颜色
-    statusChart = echarts.init(document.getElementById('status-chart'))
-    statusChart.setOption({
-      tooltip: { trigger: 'item' },
-      series: [
-        {
-          type: 'pie',
-          radius: ['55%', '85%'],
-          avoidLabelOverlap: false,
-          itemStyle: { borderRadius: 12, borderColor: '#fff', borderWidth: 3 },
-          label: { show: true, position: 'outside', color: '#64748b', formatter: '{b}\n{d}%' },
-          data: chartData.statusDistribution.map((item, idx) => ({
-            ...item,
-            itemStyle: { color: ['#1e40af', '#3b82f6', '#0ea5e9', '#10b981', '#64748b'][idx] }
-          }))
-        }
-      ]
+    // 2. 趋势图
+    trendChart = echarts.init(document.getElementById('pro-trend-chart'))
+    trendChart.setOption({
+      grid: { top: 20, left: 40, right: 20, bottom: 30 },
+      xAxis: { type: 'category', data: data.trend.dates, axisLabel: { color: '#64748b', fontSize: 10 } },
+      yAxis: { type: 'value', splitLine: { lineStyle: { type: 'dashed', color: '#e2e8f0' } } },
+      series: [{
+        data: data.trend.counts, type: 'line', smooth: true,
+        lineStyle: { width: 4, color: '#3b82f6' },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(59, 130, 246, 0.3)' }, { offset: 1, color: 'rgba(59, 130, 246, 0)' }]) }
+      }]
     })
 
-    // 数据同步
-    chartData.statusDistribution.forEach(item => {
-      if (item.name === '已签收') finishedCount.value = item.value
-      else if (item.name === '正在派送') deliveringCount.value = item.value
-      todayCount.value += item.value
-    })
-    exceptionCount.value = 2 
-
-    // 漏斗图
-    funnelChart = echarts.init(document.getElementById('funnel-chart'))
+    // 3. 漏斗图
+    funnelChart = echarts.init(document.getElementById('pro-funnel-chart'))
     funnelChart.setOption({
-      tooltip: { trigger: 'item', formatter: '{b} : {c}' },
-      series: [
-        {
-          name: '订单漏斗',
-          type: 'funnel',
-          left: '10%', top: 60, bottom: 60, width: '80%',
-          min: 0, max: 100, minSize: '0%', maxSize: '100%',
-          sort: 'descending', gap: 2,
-          label: { show: true, position: 'inside' },
-          itemStyle: { borderColor: '#fff', borderWidth: 1 },
-          emphasis: { label: { fontSize: 20 } },
-          data: chartData.funnelData
-        }
-      ]
+      tooltip: { trigger: 'item' },
+      series: [{
+        type: 'funnel', left: '10%', width: '80%',
+        label: { position: 'inside', color: '#fff' },
+        data: data.funnelData.map((i, idx) => ({ ...i, itemStyle: { color: ['#1e40af', '#3b82f6', '#0ea5e9', '#22d3ee', '#94a3b8'][idx] } }))
+      }]
     })
 
-    // 热力图 (柱状图模拟热度，或者饼图改热力)
-    // 论文中提到流向热力，这里用词云或气泡图更合适，或者简单的横向柱状图展示热度
-    heatmapChart = echarts.init(document.getElementById('heatmap-chart'))
-    heatmapChart.setOption({
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
-      xAxis: { type: 'value', boundaryGap: [0, 0.01] },
-      yAxis: { type: 'category', data: chartData.heatmapData.map(i => i.name) },
-      series: [
-        {
-          name: '订单热度',
-          type: 'bar',
-          data: chartData.heatmapData.map(i => i.value),
-          itemStyle: {
-            color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
-              { offset: 0, color: '#1e40af' },
-              { offset: 1, color: '#3b82f6' }
-            ]),
-            borderRadius: [0, 10, 10, 0]
-          }
-        }
-      ]
-    })
-
-  } catch (e) {}
+  } catch (e) {
+    console.error(e)
+  }
 }
 
 onMounted(() => {
-  nextTick(fetchDashboard)
+  nextTick(initCharts)
+  timer = setInterval(() => {
+    currentTime.value = new Date().toLocaleTimeString()
+  }, 1000)
   window.addEventListener('resize', () => {
+    mapChart?.resize()
     trendChart?.resize()
-    statusChart?.resize()
-    heatmapChart?.resize()
     funnelChart?.resize()
   })
 })
 
 onUnmounted(() => {
+  clearInterval(timer)
+  mapChart?.dispose()
   trendChart?.dispose()
-  statusChart?.dispose()
-  heatmapChart?.dispose()
   funnelChart?.dispose()
 })
 </script>
 
 <style scoped>
-.bento-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+.admin-dashboard-pro {
+  padding: 24px;
+  background: #f8fafc;
+  min-height: calc(100vh - 60px);
+}
+
+.digital-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   margin-bottom: 24px;
 }
 
-.bento-item {
-  padding: 24px;
-  min-height: 120px;
-}
-
-.bento-inner {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  position: relative;
-}
-
-.icon-wrap {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.logo-text {
   font-size: 24px;
-  color: #fff;
-}
-
-.blue .icon-wrap { background: #1e40af; }
-.orange .icon-wrap { background: #f59e0b; }
-.red .icon-wrap { background: #ef4444; }
-.green .icon-wrap { background: #10b981; }
-
-.label {
-  display: block;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  margin-bottom: 4px;
-}
-
-.counter {
+  font-weight: 900;
+  background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
   margin: 0;
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: var(--text-main);
 }
 
-.trend {
-  position: absolute;
-  top: 0; right: 0;
-  font-size: 0.75rem;
-  padding: 2px 8px;
-  border-radius: 20px;
+.live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 4px;
 }
-.trend.up { background: #ecfdf5; color: #059669; }
 
-.pulse-dot {
-  position: absolute;
-  top: 5px; right: 5px;
+.dot {
   width: 8px; height: 8px;
   background: #10b981;
   border-radius: 50%;
-  animation: pulse 2s infinite;
+  box-shadow: 0 0 8px #10b981;
+  animation: blink 1.5s infinite;
 }
 
-@keyframes pulse {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
-}
+@keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
 
-.text-red { color: #ef4444; }
-
-.news-ticker {
-  padding: 12px 24px;
-  display: flex;
-  align-items: center;
-  font-size: 0.9rem;
-}
-
-.ticker-label {
+.time-box {
+  font-family: 'Fira Code', monospace;
   font-weight: 700;
-  color: var(--primary-color);
-  margin-right: 16px;
+  color: #1e293b;
+  padding: 8px 16px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
 }
 
-.ticker-content {
-  color: var(--text-muted);
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+
+.stat-glass-card {
+  position: relative;
+  background: #fff;
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
   overflow: hidden;
-  white-space: nowrap;
 }
 
-.divider { margin: 0 12px; color: #e2e8f0; }
+.card-glow {
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.05) 0%, transparent 50%);
+}
 
-.flex-between { display: flex; justify-content: space-between; align-items: center; }
-.font-bold { font-weight: 700; }
+.stat-label { font-size: 14px; color: #64748b; }
+.stat-value { margin: 12px 0; display: flex; align-items: baseline; gap: 4px; }
+.number { font-size: 32px; font-weight: 800; color: #1e293b; }
+.unit { font-size: 14px; color: #94a3b8; }
+.stat-footer { font-size: 12px; display: flex; align-items: center; gap: 4px; }
+.stat-footer.up { color: #059669; }
+.stat-footer.down { color: #dc2626; }
+
+.glass-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+}
+
+.card-title { font-size: 16px; font-weight: 700; color: #1e293b; margin-bottom: 16px; }
+
+.map-container { height: 480px; position: relative; }
+.map-chart { height: 400px; width: 100%; }
+
+.map-legend {
+  position: absolute;
+  bottom: 20px; left: 20px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #64748b; }
+.legend-item .dot { width: 10px; height: 10px; box-shadow: none; animation: none; }
+.dot.high { background: #1e3a8a; }
+.dot.mid { background: #3b82f6; }
+.dot.low { background: #e0f2fe; }
+
+.right-stack { display: flex; flex-direction: column; gap: 20px; }
+.chart-box { height: 260px; }
+
+.mini-card { height: 180px; }
+
+.log-list { display: flex; flex-direction: column; gap: 8px; }
+.log-item { font-size: 12px; display: flex; gap: 12px; }
+.log-time { color: #94a3b8; font-family: monospace; }
+.log-msg { color: #475569; }
+
+.exception-alert {
+  display: flex; gap: 16px; align-items: center; padding: 12px;
+  background: #fff1f2; border-radius: 12px; border: 1px solid #fecaca;
+}
+.alert-icon { font-size: 24px; color: #e11d48; }
+.alert-title { font-weight: 700; color: #9f1239; font-size: 14px; margin: 0; }
+.alert-desc { font-size: 12px; color: #e11d48; margin: 4px 0 0; }
+
+.fleet-load { text-align: center; }
+.load-text { font-size: 13px; color: #64748b; margin-top: 8px; }
+
+.animate-slide-down { animation: slideDown 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .mt-4 { margin-top: 20px; }
+.pb-4 { padding-bottom: 20px; }
 </style>

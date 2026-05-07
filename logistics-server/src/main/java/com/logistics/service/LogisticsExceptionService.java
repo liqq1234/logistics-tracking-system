@@ -25,6 +25,11 @@ public interface LogisticsExceptionService {
     Page<LogisticsException> listAllExceptions(int pageNum, int pageSize);
 
     /**
+     * 获取当前快递员上报的异常列表
+     */
+    Page<LogisticsException> listCourierExceptions(Long courierId, int pageNum, int pageSize);
+
+    /**
      * 处理/解决异常
      */
     boolean resolveException(Long id, String result, Admin admin);

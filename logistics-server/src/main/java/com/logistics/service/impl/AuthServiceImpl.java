@@ -3,9 +3,11 @@ package com.logistics.service.impl;
 import com.logistics.dto.LoginRequest;
 import com.logistics.entity.Admin;
 import com.logistics.entity.Courier;
+import com.logistics.entity.Station;
 import com.logistics.entity.User;
 import com.logistics.mapper.AdminMapper;
 import com.logistics.mapper.CourierMapper;
+import com.logistics.mapper.StationMapper;
 import com.logistics.mapper.UserMapper;
 import com.logistics.service.AuthService;
 import com.logistics.vo.LoginVO;
@@ -28,6 +30,9 @@ public class AuthServiceImpl implements AuthService {
     private CourierMapper courierMapper;
 
     @Autowired
+    private StationMapper stationMapper;
+
+    @Autowired
     private UserMapper userMapper;
 
     @Override
@@ -46,6 +51,9 @@ public class AuthServiceImpl implements AuthService {
             UsernamePasswordToken token = new UsernamePasswordToken(loginToken, request.getPassword());
             token.setRememberMe(false);
             subject.login(token);
+            
+            // 登录成功后获取 Session ID 并放入 VO
+            vo.setToken(subject.getSession().getId().toString());
         } catch (Exception e) {
             // Shiro 认证不通过（不应走到这里，因为上面已经验证过，但保险起见）
             return null;
@@ -59,6 +67,24 @@ public class AuthServiceImpl implements AuthService {
         if (subject.isAuthenticated()) {
             subject.logout();
         }
+    }
+
+    @Override
+    public boolean register(com.logistics.dto.RegisterRequest request) {
+        // 1. 检查用户名是否已存在
+        if (userMapper.selectByUsername(request.getUsername()) != null) {
+            return false;
+        }
+
+        // 2. 创建用户
+        User user = new User();
+        user.setUsername(request.getUsername());
+        user.setPassword(request.getPassword());
+        user.setRealName(request.getRealName());
+        user.setPhone(request.getPhone());
+        user.setStatus(1); // 默认激活
+        
+        return userMapper.insert(user) > 0;
     }
 
     /**
@@ -85,12 +111,23 @@ public class AuthServiceImpl implements AuthService {
             case 2: { // 快递员
                 Courier courier = courierMapper.selectByUsername(username);
                 if (courier != null && password.equals(courier.getPassword())) {
-                    return LoginVO.builder()
+                    LoginVO.LoginVOBuilder builder = LoginVO.builder()
                             .id(courier.getId())
                             .username(courier.getUsername())
                             .displayName(courier.getRealName())
-                            .roleType(2)
-                            .build();
+                            .roleType(2);
+                    
+                    // 填充网点坐标信息
+                    if (courier.getStationId() != null) {
+                        Station station = stationMapper.selectById(courier.getStationId());
+                        if (station != null) {
+                            builder.stationId(station.getId())
+                                   .stationName(station.getStationName())
+                                   .longitude(station.getLongitude() != null ? station.getLongitude().doubleValue() : null)
+                                   .latitude(station.getLatitude() != null ? station.getLatitude().doubleValue() : null);
+                        }
+                    }
+                    return builder.build();
                 }
                 break;
             }

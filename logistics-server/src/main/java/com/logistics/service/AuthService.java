@@ -20,4 +20,11 @@ public interface AuthService {
      * 注销登录（清除 Shiro Session）
      */
     void logout();
+
+    /**
+     * 消费者注册
+     * @param request 注册信息
+     * @return 成功返回 true，用户名冲突等原因失败返回 false
+     */
+    boolean register(com.logistics.dto.RegisterRequest request);
 }

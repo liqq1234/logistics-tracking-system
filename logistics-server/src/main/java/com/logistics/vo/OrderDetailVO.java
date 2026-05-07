@@ -14,6 +14,7 @@ public class OrderDetailVO {
 
     // ---- 订单基本信息 ----
     private String orderNo;
+    private String routingCode;
     private String goodsName;
     private BigDecimal weight;
     private String senderName;
@@ -21,6 +22,15 @@ public class OrderDetailVO {
     private String receiverName;
     private String receiverCity;
     private String receiverProvince;
+
+    // ---- 工业级属性 ----
+    private String deliveryType;
+    private BigDecimal volume;
+    private BigDecimal freightFee;
+    private String paymentMethod;
+    private Integer paymentStatus;
+    private String signType;
+    private String signImageUrl;
 
     /**
      * 当前状态:
@@ -68,10 +78,14 @@ public class OrderDetailVO {
     public static class MapPoint {
         private BigDecimal lng;
         private BigDecimal lat;
+        private String actionType;
+        private String nodeDesc;
 
-        public MapPoint(BigDecimal lng, BigDecimal lat) {
+        public MapPoint(BigDecimal lng, BigDecimal lat, String actionType, String nodeDesc) {
             this.lng = lng;
             this.lat = lat;
+            this.actionType = actionType;
+            this.nodeDesc = nodeDesc;
         }
     }
 }

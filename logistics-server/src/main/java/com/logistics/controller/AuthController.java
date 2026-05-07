@@ -44,6 +44,19 @@ public class AuthController {
     }
 
     /**
+     * 消费者注册接口
+     * POST /api/auth/register
+     */
+    @PostMapping("/register")
+    public CommonResult<Void> register(@RequestBody @Validated com.logistics.dto.RegisterRequest request) {
+        boolean ok = authService.register(request);
+        if (!ok) {
+            return CommonResult.failed("注册失败，用户名已存在");
+        }
+        return CommonResult.success(null, "注册成功，请登录");
+    }
+
+    /**
      * 未授权时的跳转接口（Shiro 重定向至此）
      * GET /api/auth/unauthorized
      */

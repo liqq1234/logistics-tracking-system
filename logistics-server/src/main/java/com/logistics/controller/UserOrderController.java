@@ -100,6 +100,43 @@ public class UserOrderController {
     }
 
     // ----------------------------------------------------------------
+    // 智能下单
+    // ----------------------------------------------------------------
+    
+    /**
+     * 提交新运单 (智能下单与运费测算)
+     */
+    @PostMapping("/orders/create")
+    public CommonResult<String> createOrder(@RequestBody LogisticsOrder order) {
+        Long userId = getCurrentUserId();
+        if (userId == null) {
+            return CommonResult.unauthorized(null);
+        }
+        order.setUserId(userId);
+        order.setOrderNo("LS" + System.currentTimeMillis()); // 简单生成规则
+        order.setStatus(0); // 0: 待发货/待揽收
+        order.setIsException(false);
+        order.setScoreSpeed(0);
+        order.setScoreService(0);
+        
+        // 工业级字段赋默认值（防止前端未传）
+        if (order.getDeliveryType() == null) order.setDeliveryType("经济件");
+        if (order.getVolume() == null) order.setVolume(java.math.BigDecimal.ZERO);
+        if (order.getFreightFee() == null) order.setFreightFee(java.math.BigDecimal.valueOf(12.0));
+        if (order.getPaymentMethod() == null) order.setPaymentMethod("现付");
+        if (order.getPaymentStatus() == null) order.setPaymentStatus(0);
+
+        order.setCreateTime(java.time.LocalDateTime.now());
+        order.setUpdateTime(java.time.LocalDateTime.now());
+        
+        boolean saved = logisticsOrderService.createOrder(order);
+        if (saved) {
+            return CommonResult.success(order.getOrderNo(), "智能下单成功，已为您分配最近的揽收专员！");
+        }
+        return CommonResult.failed("下单失败");
+    }
+
+    // ----------------------------------------------------------------
     // 工具方法：获取当前登录消费者 ID
     // ----------------------------------------------------------------
 

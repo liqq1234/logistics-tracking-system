@@ -23,4 +23,15 @@ public class LoginVO {
      * 角色类型: 1-消费者 2-快递员 3-管理员
      */
     private Integer roleType;
+
+    /**
+     * 登录会话令牌 (Session ID)
+     */
+    private String token;
+
+    // 快递员所属网点扩展信息
+    private Long stationId;
+    private String stationName;
+    private Double longitude;
+    private Double latitude;
 }

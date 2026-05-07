@@ -30,4 +30,9 @@ public class OrderReviewRequest {
     @Min(value = 1, message = "评分最低为 1 分")
     @Max(value = 5, message = "评分最高为 5 分")
     private Integer serviceScore;
+
+    /**
+     * 评价内容
+     */
+    private String reviewContent;
 }

@@ -22,4 +22,19 @@ public class AdminStatisticsController {
     public CommonResult<StatisticsVO> dashboard() {
         return CommonResult.success(statisticsService.getDashboardData());
     }
+
+    @GetMapping("/performance")
+    public CommonResult<java.util.List<java.util.Map<String, Object>>> performance() {
+        return CommonResult.success(statisticsService.getStationPerformanceList());
+    }
+
+    @GetMapping("/stats/geo-distribution")
+    public CommonResult<java.util.List<java.util.Map<String, Object>>> geoDistribution() {
+        return CommonResult.success(statisticsService.getGeoDistributionData());
+    }
+
+    @GetMapping("/stats/inventory-summary")
+    public CommonResult<java.util.Map<String, Long>> inventorySummary() {
+        return CommonResult.success(statisticsService.getInventorySummary());
+    }
 }

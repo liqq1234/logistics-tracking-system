@@ -47,6 +47,7 @@ public class LogisticsTraceServiceImpl implements LogisticsTraceService {
         trace.setNodeDesc(request.getNodeDesc());
         trace.setCurrentLng(request.getLng());
         trace.setCurrentLat(request.getLat());
+        trace.setCarrierVehicle(request.getCarrierVehicle());
         trace.setOperatorId(courier.getId());
         trace.setOperatorName(courier.getRealName());
         trace.setOperatorPhone(courier.getPhone());
@@ -84,7 +85,7 @@ public class LogisticsTraceServiceImpl implements LogisticsTraceService {
     private Integer mapActionToStatus(String actionType) {
         if (actionType == null) return null;
         if (actionType.contains("揽收") || actionType.contains("入库")) return 1;
-        if (actionType.contains("运输") || actionType.contains("发往")) return 2;
+        if (actionType.contains("运输") || actionType.contains("发往") || actionType.contains("分拨") || actionType.contains("离开")) return 2;
         if (actionType.contains("派送")) return 3;
         if (actionType.contains("签收")) return 4;
         return null;

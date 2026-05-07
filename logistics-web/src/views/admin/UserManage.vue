@@ -18,7 +18,7 @@
           <div class="action-bar flex-between mb-4">
             <div class="stats-mini">
               <span class="label">共计用户:</span>
-              <span class="value">{{ users.length }}</span>
+              <span class="value">{{ userTotal }}</span>
             </div>
             <el-button type="primary" :icon="Plus" @click="addUser">新增消费者</el-button>
           </div>
@@ -34,6 +34,17 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <div class="pagination-container mt-4 flex-center">
+            <el-pagination
+              background
+              layout="prev, pager, next"
+              :total="userTotal"
+              :page-size="pageSize"
+              v-model:current-page="userPage"
+              @current-change="fetchUsers"
+            />
+          </div>
         </el-tab-pane>
 
         <!-- 快递员管理 -->
@@ -47,7 +58,7 @@
           <div class="action-bar flex-between mb-4">
             <div class="stats-mini">
               <span class="label">在职人员:</span>
-              <span class="value">{{ couriers.length }}</span>
+              <span class="value">{{ courierTotal }}</span>
             </div>
             <el-button type="primary" :icon="Plus" @click="addCourier">新增快递员</el-button>
           </div>
@@ -61,8 +72,30 @@
                 <el-tag size="small" effect="plain">节点 #{{ row.stationId }}</el-tag>
               </template>
             </el-table-column>
+            <el-table-column prop="serviceRegion" label="负责片区" min-width="150">
+              <template #default="{ row }">
+                <el-tag v-if="row.serviceRegion" type="success" effect="dark" size="small">{{ row.serviceRegion }}</el-tag>
+                <span v-else class="text-muted text-xs">未设置</span>
+              </template>
+            </el-table-column>
             <el-table-column prop="createTime" label="入职时间" min-width="180" />
+            <el-table-column label="操作" width="100" fixed="right">
+              <template #default="{ row }">
+                <el-button type="primary" link @click="editCourier(row)">配置片区</el-button>
+              </template>
+            </el-table-column>
           </el-table>
+
+          <div class="pagination-container mt-4 flex-center">
+            <el-pagination
+              background
+              layout="prev, pager, next"
+              :total="courierTotal"
+              :page-size="pageSize"
+              v-model:current-page="courierPage"
+              @current-change="fetchCouriers"
+            />
+          </div>
         </el-tab-pane>
 
         <!-- 网点管理 -->
@@ -76,7 +109,7 @@
           <div class="action-bar flex-between mb-4">
             <div class="stats-mini">
               <span class="label">全网节点:</span>
-              <span class="value">{{ stations.length }}</span>
+              <span class="value">{{ stationTotal }}</span>
             </div>
             <el-button type="primary" :icon="Plus" @click="addStation">新增网点</el-button>
           </div>
@@ -86,11 +119,36 @@
             <el-table-column prop="address" label="地理位置" min-width="250" show-overflow-tooltip />
             <el-table-column prop="createTime" label="设立时间" min-width="180" />
           </el-table>
+
+          <div class="pagination-container mt-4 flex-center">
+            <el-pagination
+              background
+              layout="prev, pager, next"
+              :total="stationTotal"
+              :page-size="pageSize"
+              v-model:current-page="stationPage"
+              @current-change="fetchStations"
+            />
+          </div>
         </el-tab-pane>
       </el-tabs>
     </div>
 
+    <!-- 配置片区弹窗 -->
+    <el-dialog v-model="editVisible" title="配置快递员负责片区" width="400px">
+      <el-form label-position="top">
+        <el-form-item label="片区关键词 (匹配地址中的关键字，如'朝阳区')">
+          <el-input v-model="editForm.serviceRegion" placeholder="请输入地理位置关键字" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveCourierRegion">保存</el-button>
+      </template>
+    </el-dialog>
+
     <div class="info-footer mt-6 animate-fade">
+
       <el-alert
         title="数据管理提示"
         type="info"
@@ -114,16 +172,59 @@ const couriers = ref([])
 const stations = ref([])
 const activeTab = ref('users')
 
-const fetchData = async () => {
+// 分页状态
+const userTotal = ref(0)
+const userPage = ref(1)
+const courierTotal = ref(0)
+const courierPage = ref(1)
+const stationTotal = ref(0)
+const stationPage = ref(1)
+const pageSize = 10
+
+const editVisible = ref(false)
+const editForm = ref({ id: null, serviceRegion: '' })
+
+const fetchUsers = async () => {
   try {
-    const resUsers = await request.get('/admin/users')
-    users.value = resUsers.data.records
-    
-    const resCouriers = await request.get('/admin/couriers')
-    couriers.value = resCouriers.data.records
-    
-    const resStations = await request.get('/admin/stations')
-    stations.value = resStations.data.records
+    const res = await request.get('/admin/users', { params: { page: userPage.value, size: pageSize } })
+    users.value = res.data.records
+    userTotal.value = res.data.total
+  } catch (e) {}
+}
+
+const fetchCouriers = async () => {
+  try {
+    const res = await request.get('/admin/couriers', { params: { page: courierPage.value, size: pageSize } })
+    couriers.value = res.data.records
+    courierTotal.value = res.data.total
+  } catch (e) {}
+}
+
+const fetchStations = async () => {
+  try {
+    const res = await request.get('/admin/stations', { params: { page: stationPage.value, size: pageSize } })
+    stations.value = res.data.records
+    stationTotal.value = res.data.total
+  } catch (e) {}
+}
+
+const fetchData = () => {
+  fetchUsers()
+  fetchCouriers()
+  fetchStations()
+}
+
+const editCourier = (row) => {
+  editForm.value = { id: row.id, serviceRegion: row.serviceRegion || '' }
+  editVisible.value = true
+}
+
+const saveCourierRegion = async () => {
+  try {
+    await request.post('/admin/couriers/update', editForm.value)
+    ElMessage.success('配置成功')
+    editVisible.value = false
+    fetchData()
   } catch (e) {}
 }
 

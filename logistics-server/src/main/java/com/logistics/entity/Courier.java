@@ -24,5 +24,6 @@ public class Courier implements Serializable {
     private String phone;
     private Long stationId;
     private Boolean status;
+    private String serviceRegion;
     private LocalDateTime createTime;
 }

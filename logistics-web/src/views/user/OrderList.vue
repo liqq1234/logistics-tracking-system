@@ -1,7 +1,7 @@
 <template>
   <div class="user-orders animate-fade">
     <div class="header-section mb-6">
-      <h2 class="text-gradient">追踪您的快乐</h2>
+      <h2 class="text-gradient">订单追踪与管理</h2>
       <p class="text-muted">实时管理您的寄/收件订单，反馈服务体验</p>
     </div>
 
@@ -121,10 +121,13 @@
         </div>
         <el-form :model="reviewForm" label-position="top">
           <el-form-item label="时效感知 (物流速度)">
-            <el-rate v-model="reviewForm.scoreSpeed" :texts="['极慢', '较慢', '一般', '较快', '极速']" show-text />
+            <el-rate v-model="reviewForm.speedScore" :texts="['极慢', '较慢', '一般', '较快', '极速']" show-text />
           </el-form-item>
           <el-form-item label="网点服务 (人员态度)">
-            <el-rate v-model="reviewForm.scoreService" :texts="['差劲', '不满意', '普通', '满意', '非常棒']" show-text />
+            <el-rate v-model="reviewForm.serviceScore" :texts="['差劲', '不满意', '普通', '满意', '非常棒']" show-text />
+          </el-form-item>
+          <el-form-item label="详细评价内容">
+            <el-input v-model="reviewForm.reviewContent" type="textarea" :rows="3" placeholder="您的建议是我们前进的动力..." />
           </el-form-item>
         </el-form>
       </div>
@@ -158,8 +161,9 @@ const reviewVisible = ref(false)
 const reviewLoading = ref(false)
 const reviewForm = reactive({
   orderNo: '',
-  scoreSpeed: 5,
-  scoreService: 5
+  speedScore: 5,
+  serviceScore: 5,
+  reviewContent: ''
 })
 
 const statusClass = ['status-0', 'status-1', 'status-2', 'status-3', 'status-4']
@@ -169,7 +173,7 @@ const fetchOrders = async () => {
   try {
     const res = await request.get('/user/orders', {
       params: {
-        status: statusFilter.value,
+        type: statusFilter.value,
         pageNum: currentPage.value,
         pageSize: pageSize
       }
@@ -197,8 +201,9 @@ const handleConfirm = (row) => {
 
 const showReview = (row) => {
   reviewForm.orderNo = row.orderNo
-  reviewForm.scoreSpeed = 5
-  reviewForm.scoreService = 5
+  reviewForm.speedScore = 5
+  reviewForm.serviceScore = 5
+  reviewForm.reviewContent = ''
   reviewVisible.value = true
 }
 

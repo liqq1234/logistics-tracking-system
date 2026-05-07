@@ -52,6 +52,14 @@ public class AdminOrderController {
     }
 
     /**
+     * 网点库存与预警列表
+     */
+    @GetMapping("/inventory")
+    public CommonResult<java.util.List<java.util.Map<String, Object>>> getInventory(@RequestParam(required = false) Long stationId) {
+        return CommonResult.success(orderService.listStationInventory(stationId));
+    }
+
+    /**
      * 记录异常处理
      */
     @PostMapping("/exceptions/resolve")
@@ -61,6 +69,23 @@ public class AdminOrderController {
         
         boolean ok = exceptionService.resolveException(req.getId(), req.getResult(), admin);
         return ok ? CommonResult.success(null) : CommonResult.failed("处理异常失败，请重试");
+    }
+
+    /**
+     * 指派快递员
+     */
+    @PostMapping("/orders/assign-courier")
+    public CommonResult<Void> assignCourier(@RequestBody AssignReq req) {
+        boolean ok = orderService.assignCourier(req.getOrderNo(), req.getCourierId());
+        return ok ? CommonResult.success(null) : CommonResult.failed("指派失败");
+    }
+
+    /**
+     * 网点评价列表
+     */
+    @GetMapping("/stations/reviews")
+    public CommonResult<java.util.List<LogisticsOrder>> getStationReviews(@RequestParam String stationName) {
+        return CommonResult.success(orderService.listStationReviews(stationName));
     }
 
     private Admin getCurrentAdmin() {
@@ -73,5 +98,11 @@ public class AdminOrderController {
     public static class ResolveReq {
         private Long id;
         private String result;
+    }
+
+    @Data
+    public static class AssignReq {
+        private String orderNo;
+        private Long courierId;
     }
 }

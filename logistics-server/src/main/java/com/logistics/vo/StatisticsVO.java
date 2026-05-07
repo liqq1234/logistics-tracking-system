@@ -31,6 +31,12 @@ public class StatisticsVO {
      */
     private List<Map<String, Object>> funnelData;
 
+    /**
+     * 省份分布数据（用于大屏地图）
+     */
+    private List<Map<String, Object>> provinceData;
+
+
     @Data
     @AllArgsConstructor
     public static class TrendData {

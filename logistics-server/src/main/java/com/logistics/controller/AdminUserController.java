@@ -66,6 +66,12 @@ public class AdminUserController {
         return CommonResult.success(null);
     }
 
+    @PostMapping("/couriers/update")
+    public CommonResult<Void> updateCourier(@RequestBody Courier courier) {
+        courierMapper.updateById(courier);
+        return CommonResult.success(null);
+    }
+
     // ----------------------------------------------------------------
     // 网点维护 (Station)
     // ----------------------------------------------------------------

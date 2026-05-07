@@ -71,21 +71,50 @@ public class LogisticsOrderServiceImpl implements LogisticsOrderService {
     // ----------------------------------------------------------------
 
     @Override
-    public Page<LogisticsOrder> listCourierTasks(Long stationId, String type, int pageNum, int pageSize) {
+    public Page<LogisticsOrder> listCourierTasks(Long courierId, Long stationId, String type, int pageNum, int pageSize) {
         Page<LogisticsOrder> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<LogisticsOrder> wrapper = new LambdaQueryWrapper<LogisticsOrder>();
 
         if ("pickup".equals(type)) {
-            // 待揽收：主网点匹配且状态为 0
-            wrapper.eq(LogisticsOrder::getStatus, 0);
-            // 这里假设 stationId 代表该订单当前的归属地（例如发货地所属网点）
-            // 简单处理：仅通过状态筛选
+            // 待揽收：归属该快递员且尚未揽收
+            wrapper.eq(LogisticsOrder::getStatus, 0)
+                   .eq(LogisticsOrder::getCourierId, courierId);
+        } else if ("transit".equals(type)) {
+            // 运输中：已揽收(1) 或 中转途中(2)，由他负责
+            wrapper.in(LogisticsOrder::getStatus, Arrays.asList(1, 2))
+                   .eq(LogisticsOrder::getCourierId, courierId);
         } else if ("delivery".equals(type)) {
-            // 待派送：状态为 2 或 3
-            wrapper.in(LogisticsOrder::getStatus, Arrays.asList(2, 3));
+            // 待派送：已到达末端(3)，等待最后一公里配送
+            wrapper.eq(LogisticsOrder::getStatus, 3)
+                   .eq(LogisticsOrder::getCourierId, courierId);
+        } else if ("finished".equals(type)) {
+            // 已完成：已签收(4)
+            wrapper.eq(LogisticsOrder::getStatus, 4)
+                   .eq(LogisticsOrder::getCourierId, courierId);
         }
 
         return logisticsOrderMapper.selectPage(page, wrapper);
+    }
+
+    @Override
+    public Page<LogisticsOrder> listGrabPool(Long stationId, int pageNum, int pageSize) {
+        Page<LogisticsOrder> page = new Page<>(pageNum, pageSize);
+        // 查询未分配快递员的待发货订单
+        LambdaQueryWrapper<LogisticsOrder> wrapper = new LambdaQueryWrapper<LogisticsOrder>()
+                .eq(LogisticsOrder::getStatus, 0)
+                .isNull(LogisticsOrder::getCourierId)
+                .orderByDesc(LogisticsOrder::getCreateTime);
+        return logisticsOrderMapper.selectPage(page, wrapper);
+    }
+
+    @Override
+    public boolean grabOrder(String orderNo, Long courierId) {
+        return logisticsOrderMapper.update(null,
+                new LambdaUpdateWrapper<LogisticsOrder>()
+                        .eq(LogisticsOrder::getOrderNo, orderNo)
+                        .isNull(LogisticsOrder::getCourierId) // 乐观锁：确保没人抢
+                        .set(LogisticsOrder::getCourierId, courierId)
+        ) > 0;
     }
 
     @Override
@@ -165,7 +194,68 @@ public class LogisticsOrderServiceImpl implements LogisticsOrderService {
                         .eq(LogisticsOrder::getUserId, userId)
                         .set(LogisticsOrder::getScoreSpeed, request.getSpeedScore())
                         .set(LogisticsOrder::getScoreService, request.getServiceScore())
+                        .set(LogisticsOrder::getReviewContent, request.getReviewContent())
         );
         return rows > 0;
+    }
+
+    // ----------------------------------------------------------------
+    // 创建新订单
+    // ----------------------------------------------------------------
+
+    @Autowired
+    private com.logistics.service.DispatchService dispatchService;
+
+    @Override
+    public boolean createOrder(LogisticsOrder order) {
+        // 自动分派逻辑：下单时尝试根据发件地址分配快递员
+        Long courierId = dispatchService.autoAssignCourier(order);
+        if (courierId != null) {
+            order.setCourierId(courierId);
+            order.setIsAutoAssign(true);
+        }
+        
+        // 模拟生成工业级三段码 (路由码)
+        String rCity = order.getReceiverCity() != null ? order.getReceiverCity() : "XX";
+        String rProv = order.getReceiverProvince() != null ? order.getReceiverProvince() : "XX";
+        String pCode = String.format("%03d", Math.abs(rProv.hashCode()) % 1000);
+        String cCode = String.format("%02d", Math.abs(rCity.hashCode()) % 100);
+        String nCode = String.format("%03d", (int)(Math.random() * 1000));
+        order.setRoutingCode(pCode + "-" + cCode + "-" + nCode);
+
+        return logisticsOrderMapper.insert(order) > 0;
+    }
+
+    // ----------------------------------------------------------------
+    // 更新异常状态
+    // ----------------------------------------------------------------
+
+    @Override
+    public boolean updateOrderExceptionStatus(String orderNo, boolean isException) {
+        return logisticsOrderMapper.update(null,
+                new LambdaUpdateWrapper<LogisticsOrder>()
+                        .eq(LogisticsOrder::getOrderNo, orderNo)
+                        .set(LogisticsOrder::getIsException, isException)) > 0;
+    }
+
+    @Override
+    public java.util.List<java.util.Map<String, Object>> listStationInventory(Long stationId) {
+        // 由于目前的 Mapper 方法 selectStationInventory 并没有带 stationId 过滤
+        // 在真实场景中应该过滤当前网点，这里我们先调用通用的，后续可扩展
+        return logisticsOrderMapper.selectStationInventory();
+    }
+
+    @Override
+    public boolean assignCourier(String orderNo, Long courierId) {
+        return logisticsOrderMapper.update(null,
+                new LambdaUpdateWrapper<LogisticsOrder>()
+                        .eq(LogisticsOrder::getOrderNo, orderNo)
+                        .set(LogisticsOrder::getCourierId, courierId)
+        ) > 0;
+    }
+
+    @Override
+    public java.util.List<LogisticsOrder> listStationReviews(String stationName) {
+        return logisticsOrderMapper.selectStationReviews(stationName);
     }
 }

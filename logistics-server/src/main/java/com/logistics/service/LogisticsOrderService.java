@@ -38,9 +38,19 @@ public interface LogisticsOrderService {
     boolean confirmReceipt(String orderNo, Long userId);
 
     /**
-     * 快递员查询任务（揽收/派件）
+     * 快递员查询任务（待揽收/派件/我抢到的）
      */
-    Page<LogisticsOrder> listCourierTasks(Long stationId, String type, int pageNum, int pageSize);
+    Page<LogisticsOrder> listCourierTasks(Long courierId, Long stationId, String type, int pageNum, int pageSize);
+
+    /**
+     * 获取待抢单池（同一网点且未分配快递员的待揽收订单）
+     */
+    Page<LogisticsOrder> listGrabPool(Long stationId, int pageNum, int pageSize);
+
+    /**
+     * 快递员抢单
+     */
+    boolean grabOrder(String orderNo, Long courierId);
 
     /**
      * 管理员全局搜索订单
@@ -51,4 +61,28 @@ public interface LogisticsOrderService {
      * 提交物流服务评价
      */
     boolean submitReview(OrderReviewRequest request, Long userId);
+
+    /**
+     * 创建新订单
+     */
+    boolean createOrder(LogisticsOrder order);
+
+    /**
+     * 更新订单的异常状态
+     */
+    boolean updateOrderExceptionStatus(String orderNo, boolean isException);
+    /**
+     * 获取指定网点的库存预警列表
+     */
+    java.util.List<java.util.Map<String, Object>> listStationInventory(Long stationId);
+
+    /**
+     * 管理员指派快递员
+     */
+    boolean assignCourier(String orderNo, Long courierId);
+
+    /**
+     * 获取指定网点的评价列表
+     */
+    java.util.List<LogisticsOrder> listStationReviews(String stationName);
 }

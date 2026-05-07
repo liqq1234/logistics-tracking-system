@@ -77,6 +77,14 @@ public class LogisticsExceptionServiceImpl implements LogisticsExceptionService 
     }
 
     @Override
+    public com.baomidou.mybatisplus.extension.plugins.pagination.Page<LogisticsException> listCourierExceptions(Long courierId, int pageNum, int pageSize) {
+        return exceptionMapper.selectPage(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>(pageNum, pageSize),
+                new LambdaQueryWrapper<LogisticsException>()
+                        .eq(LogisticsException::getCourierId, courierId)
+                        .orderByDesc(LogisticsException::getCreateTime));
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean resolveException(Long id, String result, com.logistics.entity.Admin admin) {
         LogisticsException exception = exceptionMapper.selectById(id);

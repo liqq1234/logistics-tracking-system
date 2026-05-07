@@ -1,8 +1,11 @@
 package com.logistics.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.logistics.entity.ExceptionTicket;
 import com.logistics.entity.LogisticsOrder;
+import com.logistics.mapper.ExceptionTicketMapper;
 import com.logistics.mapper.LogisticsOrderMapper;
+import com.logistics.mapper.LogisticsTraceMapper;
 import com.logistics.service.StatisticsService;
 import com.logistics.vo.StatisticsVO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +22,12 @@ public class StatisticsServiceImpl implements StatisticsService {
 
     @Autowired
     private LogisticsOrderMapper orderMapper;
+
+    @Autowired
+    private ExceptionTicketMapper exceptionTicketMapper;
+
+    @Autowired
+    private LogisticsTraceMapper traceMapper;
 
     @Override
     public StatisticsVO getDashboardData() {
@@ -44,9 +53,11 @@ public class StatisticsServiceImpl implements StatisticsService {
                 new QueryWrapper<LogisticsOrder>()
                         .select("DATE(create_time) as date, count(*) as count")
                         .groupBy("DATE(create_time)")
-                        .orderByAsc("DATE(create_time)")
+                        .orderByDesc("DATE(create_time)")
                         .last("LIMIT 7")
         );
+        // Reverse to ascending for display
+        Collections.reverse(trendRaw);
         List<String> dates = new ArrayList<>();
         List<Long> counts = new ArrayList<>();
         trendRaw.forEach(m -> {
@@ -69,8 +80,124 @@ public class StatisticsServiceImpl implements StatisticsService {
                         .last("LIMIT 15")
         );
         vo.setHeatmapData(heatmapRaw);
+        
+        // 5. 省份分布数据 (用于地图)
+        vo.setProvinceData(orderMapper.getGeoDistribution());
 
         return vo;
+    }
+
+    @Override
+    public Map<String, Object> getCourierPerformanceData(Long courierId) {
+        Map<String, Object> stats = new HashMap<>();
+
+        // 1. 今日揽收单量 (状态 >= 1 的订单，且创建时间是今天)
+        Long todayPickup = orderMapper.selectCount(
+                new QueryWrapper<LogisticsOrder>()
+                        .eq("courier_id", courierId)
+                        .ge("status", 1)
+                        .apply("DATE(create_time) = CURDATE()")
+        );
+        stats.put("todayPickup", todayPickup);
+
+        // 2. 今日派送单量 (状态为 4 的订单，且更新时间是今天)
+        Long todayDelivery = orderMapper.selectCount(
+                new QueryWrapper<LogisticsOrder>()
+                        .eq("courier_id", courierId)
+                        .eq("status", 4)
+                        .apply("DATE(update_time) = CURDATE()")
+        );
+        stats.put("todayDelivery", todayDelivery);
+
+        // 3. 今日预估收入 (揽收5元/件，派送2元/件)
+        double income = todayPickup * 5.0 + todayDelivery * 2.0;
+        stats.put("todayIncome", income);
+
+        // 4. 综合服务评分 (平均分)
+        List<Map<String, Object>> ratingMap = orderMapper.selectMaps(
+                new QueryWrapper<LogisticsOrder>()
+                        .select("AVG(score_speed) as speed, AVG(score_service) as service")
+                        .eq("courier_id", courierId)
+                        .isNotNull("score_speed")
+        );
+        
+        double finalRating = 5.0;
+        if (ratingMap != null && !ratingMap.isEmpty() && ratingMap.get(0) != null) {
+            Map<String, Object> firstRow = ratingMap.get(0);
+            if (firstRow.get("speed") != null && firstRow.get("service") != null) {
+                double avgSpeed = ((Number) firstRow.get("speed")).doubleValue();
+                double avgService = ((Number) firstRow.get("service")).doubleValue();
+                finalRating = Math.round((avgSpeed + avgService) / 2.0 * 10) / 10.0;
+            }
+        }
+        stats.put("rating", finalRating);
+
+        // 5. 今日异常报备数
+        Long exceptions = exceptionTicketMapper.selectCount(
+                new QueryWrapper<ExceptionTicket>()
+                        .eq("reporter_id", courierId)
+                        .apply("DATE(create_time) = CURDATE()")
+        );
+        stats.put("totalExceptions", exceptions);
+
+        // 6. 近7日趋势统计 (优化为聚合查询)
+        List<Map<String, Object>> pickupTrend = orderMapper.getCourierPickupTrend(courierId);
+        List<Map<String, Object>> deliveryTrend = orderMapper.getCourierDeliveryTrend(courierId);
+
+        Map<String, Long> pickupMap = pickupTrend.stream()
+                .collect(Collectors.toMap(m -> String.valueOf(m.get("day")), m -> (Long) m.get("count")));
+        Map<String, Long> deliveryMap = deliveryTrend.stream()
+                .collect(Collectors.toMap(m -> String.valueOf(m.get("day")), m -> (Long) m.get("count")));
+
+        List<Map<String, Object>> trend = new ArrayList<>();
+        for (int i = 6; i >= 0; i--) {
+            Calendar cal = Calendar.getInstance();
+            cal.add(Calendar.DATE, -i);
+            String fullDateStr = new java.text.SimpleDateFormat("yyyy-MM-dd").format(cal.getTime());
+            String displayDateStr = new java.text.SimpleDateFormat("MM-dd").format(cal.getTime());
+
+            Map<String, Object> dayTrend = new HashMap<>();
+            dayTrend.put("day", displayDateStr);
+            dayTrend.put("pickup", pickupMap.getOrDefault(fullDateStr, 0L));
+            dayTrend.put("delivery", deliveryMap.getOrDefault(fullDateStr, 0L));
+            trend.add(dayTrend);
+        }
+        stats.put("weeklyTrend", trend);
+
+        return stats;
+    }
+
+    @Override
+    public List<Map<String, Object>> getStationPerformanceList() {
+        return orderMapper.getStationPerformance();
+    }
+
+    @Override
+    public List<Map<String, Object>> getGeoDistributionData() {
+        return orderMapper.getGeoDistribution();
+    }
+
+    @Override
+    public Map<String, Long> getInventorySummary() {
+        Map<String, Long> summary = new HashMap<>();
+
+        // 1. 今日进港 (包含“到达”关键字的轨迹)
+        Long todayIn = traceMapper.selectCount(
+                new QueryWrapper<com.logistics.entity.LogisticsTrace>()
+                        .like("action_type", "到达")
+                        .apply("DATE(create_time) = CURDATE()")
+        );
+        summary.put("todayIn", todayIn);
+
+        // 2. 今日出港 (包含“离开”或“发货”关键字的轨迹)
+        Long todayOut = traceMapper.selectCount(
+                new QueryWrapper<com.logistics.entity.LogisticsTrace>()
+                        .and(w -> w.like("action_type", "离开").or().like("action_type", "发货"))
+                        .apply("DATE(create_time) = CURDATE()")
+        );
+        summary.put("todayOut", todayOut);
+
+        return summary;
     }
 
     private int getStatusOrder(String name) {

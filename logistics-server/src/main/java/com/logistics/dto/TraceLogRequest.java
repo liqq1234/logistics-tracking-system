@@ -34,4 +34,9 @@ public class TraceLogRequest {
      * 纬度（地图连线用）
      */
     private BigDecimal lat;
+
+    /**
+     * 承运车辆车牌号（仅在运输/发往下一站时传递）
+     */
+    private String carrierVehicle;
 }

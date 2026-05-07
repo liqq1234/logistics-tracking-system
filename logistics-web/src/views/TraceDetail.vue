@@ -6,7 +6,52 @@
           <div class="header-content">
             <span class="order-label">运单号识别：</span>
             <span class="order-no mono-font">{{ orderNo }}</span>
+            <el-tag v-if="orderInfo.routingCode" type="warning" effect="dark" size="small" class="ml-2 pulse-warning">
+              <el-icon><Guide /></el-icon> {{ orderInfo.routingCode }}
+            </el-tag>
             <el-tag v-if="orderInfo.isException" type="danger" effect="dark" size="small" class="pulse ml-2">❗ 路线异常</el-tag>
+          </div>
+          <!-- 智能 ETA 显示 (新增) -->
+          <div v-if="etaText" class="eta-container animate-fade mt-2">
+            <el-tag effect="plain" type="success" size="large">
+              <el-icon><Timer /></el-icon> 智能预测：距终点 <strong>{{ distanceText }}</strong>，预计行驶 <strong>{{ etaText }}</strong>
+            </el-tag>
+          </div>
+
+          <!-- 提货柜取件码超大高亮展示 -->
+          <div v-if="pickupCode" class="mt-4 animate-fade">
+            <el-alert
+              type="success"
+              :closable="false"
+              show-icon
+              effect="dark"
+            >
+              <template #title>
+                <div style="font-size: 16px; display: flex; align-items: center; gap: 10px;">
+                  包裹已放置于智能提货柜！取件码：
+                  <span style="font-size: 24px; font-weight: 800; letter-spacing: 4px; font-family: monospace;">{{ pickupCode }}</span>
+                </div>
+              </template>
+            </el-alert>
+          </div>
+          
+          <!-- 工业级物流信息面板 (方案A) -->
+          <div class="industrial-info-panel mt-4" v-if="orderInfo.deliveryType">
+            <el-descriptions :column="4" size="small" border class="glass-desc">
+              <el-descriptions-item label="物流产品" label-class-name="my-label">
+                <el-tag size="small" type="primary">{{ orderInfo.deliveryType || '经济件' }}</el-tag>
+              </el-descriptions-item>
+              <el-descriptions-item label="包裹体积" label-class-name="my-label">
+                {{ orderInfo.volume ? orderInfo.volume + ' m³' : '未测算' }}
+              </el-descriptions-item>
+              <el-descriptions-item label="预估运费" label-class-name="my-label">
+                <strong class="text-danger">¥{{ orderInfo.freightFee?.toFixed(2) || '0.00' }}</strong> 
+                <span class="text-xs text-muted">({{ orderInfo.paymentMethod }})</span>
+              </el-descriptions-item>
+              <el-descriptions-item v-if="orderInfo.status === 4" label="签收凭证" label-class-name="my-label">
+                <el-tag size="small" type="success">{{ orderInfo.signType || '系统自动签收' }}</el-tag>
+              </el-descriptions-item>
+            </el-descriptions>
           </div>
         </template>
       </el-page-header>
@@ -40,6 +85,11 @@
                     {{ trace.actionType }}
                   </h4>
                   <p class="node-desc">{{ trace.nodeDesc }}</p>
+                  <div v-if="trace.carrierVehicle" class="mt-1 mb-1">
+                    <el-tag size="small" effect="plain" type="primary">
+                      <el-icon><Van /></el-icon> 承运车辆: <span class="mono-font">{{ trace.carrierVehicle }}</span>
+                    </el-tag>
+                  </div>
                   <div class="node-footer">
                     <el-avatar :size="18" icon="UserFilled" />
                     <span>执行人: {{ trace.operatorName }}</span>
@@ -81,7 +131,7 @@
 <script setup>
 import { onMounted, ref, computed, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
-import { Finished, Bicycle, Ship, WarningFilled, Promotion, Location, UserFilled } from '@element-plus/icons-vue'
+import { Finished, Bicycle, Ship, WarningFilled, Promotion, Location, UserFilled, Timer, Guide, Van } from '@element-plus/icons-vue'
 import request from '../api/request'
 import dayjs from 'dayjs'
 import AMapLoader from '@amap/amap-jsapi-loader'
@@ -94,8 +144,21 @@ const orderInfo = ref({})
 const traceList = ref([])
 const mapPoints = ref([])
 
+// 新增：智能 ETA 状态
+const etaText = ref('')
+const distanceText = ref('')
+
+// 新增：提取提货柜取件码
+const pickupCode = computed(() => {
+  const dropTrace = traceList.value.find(t => t.actionType === '代投签收')
+  if (dropTrace && dropTrace.nodeDesc) {
+    const match = dropTrace.nodeDesc.match(/取件码：(\d{6})/)
+    if (match) return match[1]
+  }
+  return null
+})
+
 let map = null
-let polyline = null
 
 const statusIconComponent = computed(() => {
   if (orderInfo.value.isException) return WarningFilled
@@ -123,10 +186,10 @@ const statusSubTitle = computed(() => {
 const fetchData = async () => {
   loading.value = true
   try {
-    const res = await request.get(`/trace/query/${orderNo.value}`)
+    const res = await request.get(`/api/trace/query/${orderNo.value}`)
     const data = res.data || {}
     orderInfo.value = data
-    traceList.value = data.traces ? [...data.traces].reverse() : []
+    traceList.value = data.traces || []
     mapPoints.value = data.mapPoints || []
     initMap()
   } catch (e) {
@@ -151,11 +214,11 @@ const initMap = async () => {
       securityJsCode: import.meta.env.VITE_AMAP_SECURITY_CODE || '0b284724c0d024dccbbddc5d5d85264b',
     }
     
-    // 加载高德地图 API
+    // 加载高德地图 API (引入 Driving 插件)
     const AMap = await AMapLoader.load({
       key: key,
       version: '2.0',
-      plugins: ['AMap.Polyline', 'AMap.Marker', 'AMap.Polygon']
+      plugins: ['AMap.Driving', 'AMap.Marker', 'AMap.Polygon']
     })
 
     nextTick(() => {
@@ -169,35 +232,73 @@ const initMap = async () => {
       if (mapPoints.value.length > 0) {
         const path = mapPoints.value.map(p => [p.lng, p.lat])
         
-        polyline = new AMap.Polyline({
-          path: path,
-          isOutline: true,
-          outlineColor: 'rgba(255,255,255,0.8)',
-          borderWeight: 2,
-          strokeColor: "#2563eb", 
-          strokeOpacity: 1,
-          strokeWeight: 5,
-          strokeStyle: "solid",
-          lineJoin: 'round',
-          showDir: true
-        })
-        map.add(polyline)
-        map.setFitView()
-
-        if (path.length > 0) {
-          // 起点标记
-          new AMap.Marker({
-            position: path[0],
-            offset: new AMap.Pixel(-10, -10),
-            content: '<div class="map-dot origin"></div>',
-            map: map
+        if (path.length >= 2) {
+          // 方案二：使用真实的驾车/货车路径规划 API
+          const driving = new AMap.Driving({
+            map: map,
+            hideMarkers: true, // 我们自定义起点终点样式
+            showTraffic: true, // 显示实时路况（红绿黄）
+            autoFitView: true
           })
-          // 终点标记
-          new AMap.Marker({
-            position: path[path.length - 1],
-            offset: new AMap.Pixel(-12, -12),
-            content: '<div class="map-dot current"></div>',
-            map: map
+
+          const startLngLat = new AMap.LngLat(path[0][0], path[0][1])
+          const endLngLat = new AMap.LngLat(path[path.length - 1][0], path[path.length - 1][1])
+          
+          let waypoints = []
+          if (path.length > 2) {
+             waypoints = path.slice(1, path.length - 1).map(p => new AMap.LngLat(p[0], p[1]))
+          }
+
+          driving.search(startLngLat, endLngLat, { waypoints }, (status, result) => {
+            if (status === 'complete') {
+              const route = result.routes[0]
+              // 计算 ETA (Estimated Time of Arrival)
+              distanceText.value = (route.distance / 1000).toFixed(1) + ' 公里'
+              
+              const hours = Math.floor(route.time / 3600)
+              const minutes = Math.floor((route.time % 3600) / 60)
+              if (hours > 0) {
+                etaText.value = `${hours}小时 ${minutes}分钟`
+              } else {
+                etaText.value = `${minutes}分钟`
+              }
+            } else {
+              console.log('路径规划失败，可能因测试坐标跨海或无法驾车到达', result)
+            }
+          })
+        }
+
+        if (mapPoints.value.length > 0) {
+          mapPoints.value.forEach((point, index) => {
+            let content = ''
+            let offset = new AMap.Pixel(-15, -15)
+            let zIndex = 100
+            
+            if (index === 0) {
+              content = `<div class="custom-marker origin-marker"><span class="icon">📦</span><span class="label">发件地</span></div>`
+              offset = new AMap.Pixel(-25, -45)
+            } else if (index === mapPoints.value.length - 1) {
+              content = `<div class="custom-marker truck-marker pulse-truck"><span class="icon">🚚</span><span class="label">当前位置</span></div>`
+              offset = new AMap.Pixel(-30, -50)
+              zIndex = 999
+            } else {
+              const action = point.actionType || ''
+              if (action.includes('中转') || action.includes('分拨') || action.includes('到达')) {
+                content = `<div class="custom-marker hub-marker"><span class="icon">🏭</span><span class="label">中转仓</span></div>`
+                offset = new AMap.Pixel(-25, -40)
+              } else {
+                content = '<div class="map-dot origin"></div>'
+                offset = new AMap.Pixel(-10, -10)
+              }
+            }
+            
+            new AMap.Marker({
+              position: [point.lng, point.lat],
+              offset: offset,
+              content: content,
+              zIndex: zIndex,
+              map: map
+            })
           })
         }
 
@@ -320,6 +421,22 @@ onMounted(() => {
 
 .pulse { animation: pulse-shadow 2s infinite; }
 @keyframes pulse-shadow { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+
+.pulse-warning { animation: pulse-warning-shadow 2s infinite; }
+@keyframes pulse-warning-shadow { 0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); } 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } }
+
+/* Custom Map Markers */
+.custom-marker { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 50px; }
+.custom-marker .icon { font-size: 28px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3)); margin-bottom: 2px; }
+.custom-marker .label { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: white; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+
+.origin-marker .label { background: #64748b; }
+.hub-marker .label { background: #f59e0b; }
+.truck-marker .icon { font-size: 36px; }
+.truck-marker .label { background: #2563eb; }
+
+.pulse-truck { animation: float-truck 2s ease-in-out infinite; }
+@keyframes float-truck { 0% { transform: translateY(0); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0); } }
 
 .mono-font { font-family: 'Fira Code', monospace; }
 .text-danger { color: #ef4444; }

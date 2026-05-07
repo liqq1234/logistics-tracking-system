@@ -12,11 +12,27 @@ import org.apache.shiro.authz.SimpleAuthorizationInfo;
 import org.apache.shiro.realm.AuthorizingRealm;
 import org.apache.shiro.spring.web.config.DefaultShiroFilterChainDefinition;
 import org.apache.shiro.spring.web.config.ShiroFilterChainDefinition;
+import org.apache.shiro.spring.web.ShiroFilterFactoryBean;
+import org.apache.shiro.web.filter.authc.FormAuthenticationFilter;
 import org.apache.shiro.subject.PrincipalCollection;
 import org.apache.shiro.web.mgt.DefaultWebSecurityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import org.apache.shiro.web.session.mgt.DefaultWebSessionManager;
+import org.apache.shiro.web.util.WebUtils;
+import org.springframework.util.StringUtils;
+
+import javax.servlet.Filter;
+import javax.servlet.ServletRequest;
+import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.io.PrintWriter;
+import java.io.Serializable;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Shiro 安全框架配置类（接入数据库真实鉴权）
@@ -118,27 +134,77 @@ public class ShiroConfig {
     public DefaultWebSecurityManager defaultWebSecurityManager(AuthorizingRealm logisticsRealm) {
         DefaultWebSecurityManager securityManager = new DefaultWebSecurityManager();
         securityManager.setRealm(logisticsRealm);
+        // 注入自定义 Session 管理器
+        securityManager.setSessionManager(sessionManager());
         return securityManager;
+    }
+
+    /**
+     * 自定义 Session 管理器：禁用 Cookie，支持从请求头读取 Session ID
+     */
+    @Bean
+    public DefaultWebSessionManager sessionManager() {
+        DefaultWebSessionManager sessionManager = new DefaultWebSessionManager() {
+            @Override
+            protected Serializable getSessionId(ServletRequest request, ServletResponse response) {
+                // 优先从 X-Auth-Token 请求头获取 Session ID
+                String id = WebUtils.toHttp(request).getHeader("X-Auth-Token");
+                if (StringUtils.hasText(id)) {
+                    return id;
+                }
+                return super.getSessionId(request, response);
+            }
+        };
+        // 关键：禁用 Cookie 存储 Session ID，完全依赖请求头
+        sessionManager.setSessionIdCookieEnabled(false);
+        sessionManager.setSessionIdUrlRewritingEnabled(false);
+        return sessionManager;
+    }
+
+    /**
+     * 自定义拦截器，处理 AJAX 请求未登录时的 302 重定向问题
+     */
+    public class CustomAjaxAuthFilter extends FormAuthenticationFilter {
+        @Override
+        protected boolean onAccessDenied(ServletRequest request, ServletResponse response) throws Exception {
+            HttpServletRequest req = (HttpServletRequest) request;
+            HttpServletResponse res = (HttpServletResponse) response;
+            res.setStatus(401);
+            res.setContentType("application/json;charset=utf-8");
+            PrintWriter out = res.getWriter();
+            out.println("{\"code\":401,\"message\":\"登录已过期，请重新登录\"}");
+            out.flush();
+            out.close();
+            return false;
+        }
     }
 
     /**
      * Shiro 过滤链配置：控制路由访问权限
      */
     @Bean
-    public ShiroFilterChainDefinition shiroFilterChainDefinition() {
-        DefaultShiroFilterChainDefinition chainDefinition = new DefaultShiroFilterChainDefinition();
+    public ShiroFilterFactoryBean shiroFilterFactoryBean(DefaultWebSecurityManager securityManager) {
+        ShiroFilterFactoryBean factoryBean = new ShiroFilterFactoryBean();
+        factoryBean.setSecurityManager(securityManager);
+
+        // 注入自定义的 authc 过滤器
+        Map<String, Filter> filters = new LinkedHashMap<>();
+        filters.put("authc", new CustomAjaxAuthFilter());
+        factoryBean.setFilters(filters);
+
+        Map<String, String> filterChainDefinitionMap = new LinkedHashMap<>();
         // 登录、登出、未授权回调接口：任何人可访问
-        chainDefinition.addPathDefinition("/auth/**", "anon");
-        // 物流轨迹公开查询：任何人可访问（如顺丰官网不需要登录即可查件）
-        chainDefinition.addPathDefinition("/trace/query/**", "anon");
-        // 消费者端接口：必须登录（roleType=1）
-        chainDefinition.addPathDefinition("/user/**", "authc");
-        // 快递员端接口：必须登录（roleType=2）
-        chainDefinition.addPathDefinition("/courier/**", "authc");
-        // 管理员端接口：必须登录（roleType=3）
-        chainDefinition.addPathDefinition("/admin/**", "authc");
-        // 其余接口：开发阶段全部放行，正式上线前按角色收紧
-        chainDefinition.addPathDefinition("/**", "anon");
-        return chainDefinition;
+        filterChainDefinitionMap.put("/auth/**", "anon");
+        // 物流轨迹公开查询：任何人可访问
+        filterChainDefinitionMap.put("/trace/query/**", "anon");
+        // 各端接口：必须登录
+        filterChainDefinitionMap.put("/user/**", "authc");
+        filterChainDefinitionMap.put("/courier/**", "authc");
+        filterChainDefinitionMap.put("/admin/**", "authc");
+        // 其余接口全部放行
+        filterChainDefinitionMap.put("/**", "anon");
+
+        factoryBean.setFilterChainDefinitionMap(filterChainDefinitionMap);
+        return factoryBean;
     }
 }

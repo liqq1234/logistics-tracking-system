@@ -1,15 +1,22 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '../store/user'
 
 const request = axios.create({
   baseURL: '/api',
   timeout: 10000,
-  withCredentials: true // 关键：允许携带 Shiro Session (Cookie)
+  withCredentials: true // 允许携带 Cookie (兼容旧版)
 })
 
 // 请求拦截器
 request.interceptors.request.use(
   config => {
+    const userStore = useUserStore()
+    // 从当前角色的 userInfo 中获取 token
+    const token = userStore.userInfo?.token
+    if (token) {
+      config.headers['X-Auth-Token'] = token
+    }
     return config
   },
   error => {

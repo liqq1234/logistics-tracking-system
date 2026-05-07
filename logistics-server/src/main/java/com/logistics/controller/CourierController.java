@@ -38,6 +38,9 @@ public class CourierController {
     @Autowired
     private CourierMapper courierMapper;
 
+    @Autowired
+    private com.logistics.service.StatisticsService statisticsService;
+
     // ----------------------------------------------------------------
     // 任务列表
     // ----------------------------------------------------------------
@@ -55,8 +58,37 @@ public class CourierController {
         Courier courier = getCurrentCourier();
         if (courier == null) return CommonResult.unauthorized(null);
 
-        Page<LogisticsOrder> tasks = orderService.listCourierTasks(courier.getStationId(), type, pageNum, pageSize);
+        Page<LogisticsOrder> tasks = orderService.listCourierTasks(courier.getId(), courier.getStationId(), type, pageNum, pageSize);
         return CommonResult.success(tasks);
+    }
+
+    /**
+     * 获取抢单大厅任务池
+     * GET /api/courier/orders/pool
+     */
+    @GetMapping("/orders/pool")
+    public CommonResult<Page<LogisticsOrder>> getGrabPool(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        
+        Courier courier = getCurrentCourier();
+        if (courier == null) return CommonResult.unauthorized(null);
+
+        Page<LogisticsOrder> pool = orderService.listGrabPool(courier.getStationId(), pageNum, pageSize);
+        return CommonResult.success(pool);
+    }
+
+    /**
+     * 快递员抢单
+     * POST /api/courier/orders/grab/{orderNo}
+     */
+    @PostMapping("/orders/grab/{orderNo}")
+    public CommonResult<Void> grabOrder(@PathVariable String orderNo) {
+        Courier courier = getCurrentCourier();
+        if (courier == null) return CommonResult.unauthorized(null);
+
+        boolean ok = orderService.grabOrder(orderNo, courier.getId());
+        return ok ? CommonResult.success(null, "抢单成功！") : CommonResult.failed("手慢了，该单已被抢走或已取消");
     }
 
     // ----------------------------------------------------------------
@@ -79,6 +111,22 @@ public class CourierController {
     // ----------------------------------------------------------------
     // 异常上报
     // ----------------------------------------------------------------
+
+    /**
+     * 获取快递员自己上报的异常记录
+     * GET /api/courier/exception/list
+     */
+    @GetMapping("/exception/list")
+    public CommonResult<Page<com.logistics.entity.LogisticsException>> getMyExceptions(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        
+        Courier courier = getCurrentCourier();
+        if (courier == null) return CommonResult.unauthorized(null);
+
+        Page<com.logistics.entity.LogisticsException> page = exceptionService.listCourierExceptions(courier.getId(), pageNum, pageSize);
+        return CommonResult.success(page);
+    }
 
     /**
      * 上报物流异常
@@ -118,6 +166,24 @@ public class CourierController {
         } catch (Exception e) {
             return CommonResult.failed("上传失败: " + e.getMessage());
         }
+    }
+
+    // ----------------------------------------------------------------
+    // 绩效看板
+    // ----------------------------------------------------------------
+
+    /**
+     * 获取快递员今日绩效和走势数据 (真实数据库统计)
+     * GET /api/courier/stats/performance
+     */
+    @GetMapping("/stats/performance")
+    public CommonResult<java.util.Map<String, Object>> getPerformanceStats() {
+        Courier courier = getCurrentCourier();
+        if (courier == null) return CommonResult.unauthorized(null);
+
+        // 调用统计服务获取真实数据
+        java.util.Map<String, Object> data = statisticsService.getCourierPerformanceData(courier.getId());
+        return CommonResult.success(data);
     }
 
     // ----------------------------------------------------------------

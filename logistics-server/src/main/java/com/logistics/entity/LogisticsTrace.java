@@ -24,6 +24,7 @@ public class LogisticsTrace implements Serializable {
     // 动作类型 (揽收/入库/出库/到达站点/派送中/已签收/异常)
     private String actionType;
     private String nodeDesc;
+    private String carrierVehicle;
 
     // 操作背景
     private Long stationId;
